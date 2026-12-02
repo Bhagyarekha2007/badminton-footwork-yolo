@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advanced Footwork Analysis</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;background:#0f1f17;color:#e8f3ec;margin:0;padding:24px}
+.wrap{max-width:980px;margin:auto}
+.card{background:#16301f;border-radius:12px;padding:16px;margin:16px 0}
+button{background:#2f9e6b;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:16px;cursor:pointer}
+.stats{display:flex;gap:28px;flex-wrap:wrap}
+.stats b{display:block;font-size:28px}
+img{width:100%;border-radius:8px;margin-top:8px;background:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.bar{background:#2a4b37;border-radius:6px;height:12px}
+.bar div{background:#2f9e6b;height:12px;border-radius:6px}
+a{color:#7ddba8}
+</style></head><body><div class="wrap">
+<h1>Advanced Footwork Analysis</h1>
+<a href="/">&larr; Back to main analyzer</a>
+<div class="card">
+  <input type="file" id="f" accept="video/*">
+  <button id="go">Analyze</button>
+  <div id="msg" style="margin-top:10px"></div>
+</div>
+<div id="out"></div>
+<script>
+const msg = document.getElementById('msg'), out = document.getElementById('out');
+document.getElementById('go').onclick = async () => {
+  const file = document.getElementById('f').files[0];
+  if (!file) { msg.textContent = 'Please choose a video first.'; return; }
+  msg.textContent = 'Processing... this can take 1-3 minutes. Please wait.';
+  out.innerHTML = '';
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const r = await fetch('/plus/analyze', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) { msg.textContent = 'Error: ' + (d.detail || 'something went wrong'); return; }
+    msg.textContent = 'Done.';
+    const rows = d.zones.map(z => `<div style="margin:8px 0">${z.name}: ${z.seconds} s (${z.percent}%)
+      <div class="bar"><div style="width:${z.percent}%"></div></div></div>`).join('');
+    out.innerHTML = `
+      <div class="card stats">
+        <div><b>${d.frames}</b>frames</div>
+        <div><b>${d.duration} s</b>duration</div>
+        <div><b>${d.changes_smoothed}</b>zone changes (smoothed)</div>
+        <div><b>${d.changes_raw}</b>zone changes (raw)</div>
+        <div><b>${d.avg_conf}</b>average confidence</div>
+      </div>
+      <div class="card"><b>Coach summary:</b> ${d.sentence}</div>
+      <div class="card">${rows}<p><a href="${d.csv}" download>Download per-frame CSV</a></p></div>
+      <div class="grid">
+        <div class="card">Time per zone<img src="${d.images.zone_time}"></div>
+        <div class="card">Zone timeline<img src="${d.images.timeline}"></div>
+        <div class="card">Position heatmap<img src="${d.images.heatmap}"></div>
+        <div class="card">Zone transitions<img src="${d.images.transitions}"></div>
+      </div>`;
+  } catch (e) { msg.textContent = 'Could not reach the server. Is the app running?'; }
+};
+</script></div></body></html>

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from ultralytics import YOLO
-
+    
 MODEL_PATH = "best.pt"
 IMGSZ = 640
 OUT_DIR = "outputs"
@@ -85,3 +85,8 @@ async def predict(file: UploadFile = File(...)):
             "seconds_per_zone": {k: round(v / fps, 1) for k, v in counts.items()},
             "results": rows,
             "video_url": "/outputs/" + os.path.basename(final)}
+from extras import router as plus_router
+app.include_router(plus_router)
+
+
+
