@@ -1,0 +1,14 @@
+Video: clip.mp4
+Duration: 9.7 s, frames: 237, fps: 24.5
+Average confidence: 0.67
+Zone changes (raw): 23, (smoothed): 11
+
+Uncertain: 8.6 s (89%)
+Backhand Side corner: 0.5 s (6%)
+Forehand side corner: 0.3 s (3%)
+Forehand front corner: 0.2 s (2%)
+Backhand back court corner: 0.0 s (0%)
+Backhand front corner: 0.0 s (0%)
+Forehand Back court corner: 0.0 s (0%)
+
+The player spent most time in 'Uncertain' (89% of tracked time) and changed zone 11 times in 9.7 s (68.3 per minute).
