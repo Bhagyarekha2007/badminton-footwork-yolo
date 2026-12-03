@@ -65,18 +65,55 @@ async function loadModel(){
   if(session) return session;
   if(typeof ort==="undefined") throw new Error("Could not load the analysis library. Check your internet connection and reload.");
   ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.1/dist/";
-  ort.env.wasm.numThreads=1;
+  ort.env.wasm.numThreads=1; // works on GitHub Pages without special headers
   try{ session=await ort.InferenceSession.create("best.onnx",{executionProviders:["wasm"]}); }
   catch(e){ throw new Error("Could not load the model file best.onnx. Make sure it is uploaded next to index.html."); }
   return session;
 }
-function loadVideo(file){
+function tryLoad(file){
   return new Promise((res,rej)=>{
-    const bad=()=>rej(new Error("This browser cannot play this video. It is probably HEVC/H.265. Convert it to H.264 MP4 (HandBrake or ffmpeg) and try again."));
+    const bad=()=>rej(new Error("unplayable"));
     v.onerror=bad;
     v.onloadedmetadata=()=>{ (!v.videoWidth||!isFinite(v.duration)||v.duration<=0)?bad():res(); };
     v.src=URL.createObjectURL(file);
   });
+}
+const loadScript=u=>new Promise((res,rej)=>{const e=document.createElement("script");e.src=u;e.onload=res;e.onerror=()=>rej(new Error("Could not download the converter. Check your internet connection."));document.head.appendChild(e)});
+let ff=null;
+async function getFF(){
+  if(ff) return ff;
+  const B="https://cdn.jsdelivr.net/npm/";
+  await loadScript(B+"@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js");
+  await loadScript(B+"@ffmpeg/util@0.12.1/dist/umd/index.js");
+  const f=new FFmpegWASM.FFmpeg(), U=FFmpegUtil, core=B+"@ffmpeg/core@0.12.6/dist/umd/";
+  f.on("progress",({progress})=>{ if(progress>0&&progress<=1) say("Converting video to H.264... "+Math.round(progress*100)+"%"); });
+  await f.load({
+    classWorkerURL: await U.toBlobURL(B+"@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js","text/javascript"),
+    coreURL: await U.toBlobURL(core+"ffmpeg-core.js","text/javascript"),
+    wasmURL: await U.toBlobURL(core+"ffmpeg-core.wasm","application/wasm")
+  });
+  ff=f; return f;
+}
+async function convertToH264(file){
+  try{
+    const f=await getFF();
+    await f.writeFile("in",await FFmpegUtil.fetchFile(file));
+    await f.exec(["-i","in","-t","120","-an","-r","15",
+      "-vf","scale='if(gt(iw,ih),-2,min(720,iw))':'if(gt(iw,ih),min(720,ih),-2)'",
+      "-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-movflags","+faststart","out.mp4"]);
+    const data=await f.readFile("out.mp4");
+    await f.deleteFile("in"); await f.deleteFile("out.mp4");
+    return new Blob([data.buffer],{type:"video/mp4"});
+  }catch(e){
+    throw new Error("Could not convert this video automatically. Convert it to H.264 MP4 with HandBrake and try again.");
+  }
+}
+async function loadVideo(file){
+  try{ await tryLoad(file); }
+  catch(e){
+    say("Your browser cannot play this format (probably HEVC). Converting to H.264. The first time downloads about 30 MB, please wait...");
+    await tryLoad(await convertToH264(file));
+  }
 }
 const seek=t=>new Promise(r=>{const h=()=>{v.removeEventListener("seeked",h);r()};v.addEventListener("seeked",h);v.currentTime=t});
 
@@ -116,7 +153,7 @@ $("go").onclick=async()=>{
       rows.push({frame:i,second:+(i*step).toFixed(2),cls:r.cls,conf:r.conf,box:r.box});
       $("bar").value=(i+1)/total;
       say(`Analyzing ${i+1} of ${total} frames...`);
-      if(i%5===0) await new Promise(r=>setTimeout(r));
+      if(i%5===0) await new Promise(r=>setTimeout(r)); // keep the page responsive
     }
     STEP=step; show(step); v.currentTime=0; say("Done.");
   }catch(e){ say(e.message||"Something went wrong.",true); }
